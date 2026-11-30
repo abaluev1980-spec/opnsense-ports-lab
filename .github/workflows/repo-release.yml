@@ -61,16 +61,24 @@ jobs:
             echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > BUILD-INFO.txt
 
-      # 4. Генерируем метаданные репозитория (pkg repo) на Linux
-      - name: Generate pkg repo with repopulator
-        run: |
-          pip install repopulator
-          
-          # Исправленная команда: тип пишется строчными буквами и без -t
-          repopulator freebsd -i repo/All -o repo
-          
-          echo "Содержимое repo после генерации:"
-          ls -lh repo/
+      # 4. Запускаем pkg repo в полноценной FreeBSD VM
+      - name: Run pkg repo in FreeBSD VM
+        uses: cross-platform-actions/action@v0.26.0
+        with:
+          operating_system: freebsd
+          version: '15.1'
+          run: |
+            # Копируем пакеты в временную папку внутри VM
+            cp /home/runner/work/*/*/repo/All/*.pkg /tmp/
+            
+            # Запускаем pkg repo (без ключа, создаст неподписанный индекс)
+            pkg repo /tmp
+            
+            # Копируем сгенерированные метаданные обратно в рабочую директорию
+            cp /tmp/meta.conf /tmp/packagesite.* /home/runner/work/*/*/repo/
+            
+            echo "Содержимое repo после pkg repo:"
+            ls -lh /home/runner/work/*/*/repo/
 
       # 5. Упаковываем в архив и считаем SHA-256
       - name: Create archive and checksum
