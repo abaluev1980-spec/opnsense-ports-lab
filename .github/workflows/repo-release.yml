@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 360 # Увеличили до 6 часов, чтобы сборка точно успела
     name: Build ports and make pkg repo
 
     steps:
@@ -21,23 +21,26 @@ jobs:
         with:
           debug-on-error: true
           sync: rsync
-          copyback: true
+          copyback: "opnsense-*.tar.gz*" # Забираем только наши архивы, а не всю ОС
           prepare: |
             pkg install -y git
           run: |
             set -e
             WORKSPACE=$(pwd)
+            
+            echo ">>> Клонируем инструменты и обновляем порты"
             cd /usr
             git clone https://github.com/opnsense/tools
             cd tools
             make update
 
-            echo ">>> Собираем порты"
+            echo ">>> Собираем порты (это займет несколько часов)"
             make ports PORTSLIST="security/sudo sysutils/tmux"
 
             echo ">>> Формируем репозиторий"
             mkdir -p "$WORKSPACE/repo/All"
-            # Копируем только реальные бинарные пакеты (от 50 КБ)
+            
+            # Копируем только реальные бинарные пакеты (от 50 КБ), чтобы не тащить мусор
             find /usr -name "*.pkg" -size +50k -exec cp {} "$WORKSPACE/repo/All/" \;
             
             echo ">>> Содержимое repo/All:"
@@ -59,6 +62,9 @@ jobs:
             cd "$WORKSPACE"
             tar -czf opnsense-26.7-amd64-pkg-repo.tar.gz BUILD-INFO.txt repo
             sha256 opnsense-26.7-amd64-pkg-repo.tar.gz > opnsense-26.7-amd64-pkg-repo.tar.gz.sha256
+
+            echo ">>> Архив готов:"
+            ls -lh "$WORKSPACE"/opnsense-*
 
       - name: Upload repo archive
         uses: actions/upload-artifact@v4
