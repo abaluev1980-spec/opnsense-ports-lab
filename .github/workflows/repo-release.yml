@@ -61,7 +61,7 @@ jobs:
       # 4. Запускаем pkg repo в контейнере FreeBSD
       - name: Run pkg repo in FreeBSD container
         run: |
-          docker run --rm -v "$PWD/repo:/repo" ghcr.io/freebsd/freebsd:15.1 \
+          docker run --rm -v "$PWD/repo:/repo" freebsd/freebsd-runtime:15.1 \
             sh -c 'pkg repo /repo'
             
           echo "Содержимое repo после pkg repo:"
