@@ -9,62 +9,70 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 360 # Увеличили до 6 часов, чтобы сборка точно успела
-    name: Build ports and make pkg repo
+    timeout-minutes: 15 # Теперь это займет пару минут, таймаут можно ставить маленький
+    name: Assemble repo from existing packages
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run OPNsense VM, build ports, make repo
-        uses: vmactions/opnsense-vm@v1
+      # 1. Скачиваем готовый пакет sudo из workflow build-sudo.yml
+      - name: Download sudo artifact
+        uses: dawidd6/action-download-artifact@v6
         with:
-          debug-on-error: true
-          sync: rsync
-          copyback: "opnsense-*.tar.gz*" # Забираем только наши архивы, а не всю ОС
-          prepare: |
-            pkg install -y git
-          run: |
-            set -e
-            WORKSPACE=$(pwd)
+          workflow: build-sudo.yml
+          name: opnsense-sudo-package
+          path: packages/sudo
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      # 2. Скачиваем готовый пакет tmux из workflow build-tmux.yml
+      - name: Download tmux artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: build-tmux.yml
+          name: opnsense-tmux-package
+          path: packages/tmux
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      # 3. Формируем структуру репозитория
+      - name: Prepare repository directory
+        run: |
+          mkdir -p repo/All
+          # Копируем найденные .pkg файлы из скачанных артефактов
+          find packages -name "*.pkg" -exec cp {} repo/All/ \;
+          
+          echo "Содержимое repo/All:"
+          ls -lh repo/All/
+          
+          if [ -z "$(ls -A repo/All/)" ]; then
+            echo "ОШИБКА: Пакеты не найдены!"
+            exit 1
+          fi
+
+          # Создаем файл с информацией о сборке
+          {
+            echo "OPNsense: 26.7"
+            echo "FreeBSD: 15.1"
+            echo "Arch: amd64"
+            echo "Ports: security/sudo, sysutils/tmux"
+            echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > BUILD-INFO.txt
+
+      # 4. Запускаем pkg repo в контейнере FreeBSD
+      - name: Run pkg repo in FreeBSD container
+        run: |
+          docker run --rm -v "$PWD/repo:/repo" ghcr.io/freebsd/freebsd:15.1 \
+            sh -c 'pkg repo /repo'
             
-            echo ">>> Клонируем инструменты и обновляем порты"
-            cd /usr
-            git clone https://github.com/opnsense/tools
-            cd tools
-            make update
+          echo "Содержимое repo после pkg repo:"
+          ls -lh repo/
 
-            echo ">>> Собираем порты (это займет несколько часов)"
-            make ports PORTSLIST="security/sudo sysutils/tmux"
-
-            echo ">>> Формируем репозиторий"
-            mkdir -p "$WORKSPACE/repo/All"
-            
-            # Копируем только реальные бинарные пакеты (от 50 КБ), чтобы не тащить мусор
-            find /usr -name "*.pkg" -size +50k -exec cp {} "$WORKSPACE/repo/All/" \;
-            
-            echo ">>> Содержимое repo/All:"
-            ls -lh "$WORKSPACE/repo/All/"
-
-            # Запускаем pkg repo
-            pkg repo "$WORKSPACE/repo"
-
-            # Создаем BUILD-INFO.txt
-            {
-              echo "OPNsense: 26.7"
-              echo "FreeBSD: $(freebsd-version)"
-              echo "Arch: $(uname -m)"
-              echo "Ports: security/sudo, sysutils/tmux"
-              echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            } > "$WORKSPACE/BUILD-INFO.txt"
-
-            # Упаковываем в архив и считаем SHA-256
-            cd "$WORKSPACE"
-            tar -czf opnsense-26.7-amd64-pkg-repo.tar.gz BUILD-INFO.txt repo
-            sha256 opnsense-26.7-amd64-pkg-repo.tar.gz > opnsense-26.7-amd64-pkg-repo.tar.gz.sha256
-
-            echo ">>> Архив готов:"
-            ls -lh "$WORKSPACE"/opnsense-*
+      # 5. Упаковываем в архив и считаем SHA-256
+      - name: Create archive and checksum
+        run: |
+          tar -czf opnsense-26.7-amd64-pkg-repo.tar.gz BUILD-INFO.txt repo
+          sha256sum opnsense-26.7-amd64-pkg-repo.tar.gz > opnsense-26.7-amd64-pkg-repo.tar.gz.sha256
+          ls -lh opnsense-26.7-*
 
       - name: Upload repo archive
         uses: actions/upload-artifact@v4
