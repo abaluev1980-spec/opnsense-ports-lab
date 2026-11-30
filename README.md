@@ -44,12 +44,12 @@
 
 ## 4. Сборка репозитория и публикация GitHub Release
 
-Поскольку локальная ОС — Linux, запустить FreeBSD-утилиту `pkg repo` напрямую нельзя. Поэтому сборка репозитория выполняется в отдельном workflow `repo-release.yml` внутри OPNsense VM.
+Поскольку локальная ОС — Linux, запустить FreeBSD-утилиту `pkg repo` напрямую нельзя. Поэтому сборка репозитория выполняется в отдельном workflow `repo-release.yml` внутри OPNsense VM. Для этого:
 
-1. Запустите workflow **Repo and release** вручную (Actions → Repo and release → Run workflow). 
+1. Запустить workflow **Repo and release** вручную (Actions → Repo and release → Run workflow). 
 2. Внутри VM скачаются артефакты `sudo` и `tmux`, выполнится `pkg repo`, создастся файл `BUILD-INFO.txt`, и всё это упакуется в `opnsense-26.7-amd64-pkg-repo.tar.gz`.
-3. Скачайте этот архив из артефактов прогона (для отчета).
-4. Создайте тег и отправьте его, чтобы опубликовать релиз:
+3. Скачать этот архив из артефактов прогона.
+4. Создать тег и отправить его, чтобы опубликовать релиз:
    ```bash
    git tag -a lab-26.7-v1.0.0 -m "OPNsense 26.7 ports laboratory release"
    git push origin lab-26.7-v1.0.0
