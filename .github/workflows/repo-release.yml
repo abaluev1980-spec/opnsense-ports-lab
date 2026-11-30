@@ -66,8 +66,8 @@ jobs:
         run: |
           pip install repopulator
           
-          # Генерируем индекс. На вход подаем папку с пакетами, на выход - корень репозитория
-          repopulator -t FreeBSD -i repo/All -o repo
+          # Исправленная команда: тип пишется строчными буквами и без -t
+          repopulator freebsd -i repo/All -o repo
           
           echo "Содержимое repo после генерации:"
           ls -lh repo/
