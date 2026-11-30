@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15 # Теперь это займет пару минут, таймаут можно ставить маленький
+    timeout-minutes: 15
     name: Assemble repo from existing packages
 
     steps:
@@ -24,6 +24,7 @@ jobs:
           name: opnsense-sudo-package
           path: packages/sudo
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          if_no_artifact_found: error
 
       # 2. Скачиваем готовый пакет tmux из workflow build-tmux.yml
       - name: Download tmux artifact
@@ -33,11 +34,13 @@ jobs:
           name: opnsense-tmux-package
           path: packages/tmux
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          if_no_artifact_found: error
 
-      # 3. Формируем структуру репозитория
+      # 3. Формируем структуру репозитория и файл BUILD-INFO.txt
       - name: Prepare repository directory
         run: |
           mkdir -p repo/All
+          
           # Копируем найденные .pkg файлы из скачанных артефактов
           find packages -name "*.pkg" -exec cp {} repo/All/ \;
           
@@ -58,13 +61,15 @@ jobs:
             echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > BUILD-INFO.txt
 
-      # 4. Запускаем pkg repo в контейнере FreeBSD
-      - name: Run pkg repo in FreeBSD container
+      # 4. Генерируем метаданные репозитория (pkg repo) на Linux
+      - name: Generate pkg repo with repopulator
         run: |
-          docker run --rm -v "$PWD/repo:/repo" freebsd/freebsd-runtime:15.1 \
-            sh -c 'pkg repo /repo'
-            
-          echo "Содержимое repo после pkg repo:"
+          pip install repopulator
+          
+          # Генерируем индекс. На вход подаем папку с пакетами, на выход - корень репозитория
+          repopulator -t FreeBSD -i repo/All -o repo
+          
+          echo "Содержимое repo после генерации:"
           ls -lh repo/
 
       # 5. Упаковываем в архив и считаем SHA-256
@@ -72,6 +77,8 @@ jobs:
         run: |
           tar -czf opnsense-26.7-amd64-pkg-repo.tar.gz BUILD-INFO.txt repo
           sha256sum opnsense-26.7-amd64-pkg-repo.tar.gz > opnsense-26.7-amd64-pkg-repo.tar.gz.sha256
+          
+          echo "Готовые файлы:"
           ls -lh opnsense-26.7-*
 
       - name: Upload repo archive
