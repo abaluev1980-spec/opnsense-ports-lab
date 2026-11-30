@@ -53,3 +53,17 @@
    ```bash
    git tag -a lab-26.7-v1.0.0 -m "OPNsense 26.7 ports laboratory release"
    git push origin lab-26.7-v1.0.0
+3. Перейдите в раздел **Actions** и дождитесь завершения workflow `Repo and release`.
+4. Проверьте раздел **Releases** в правой колонке репозитория. В релизе `lab-26.7-v1.0.0` должны появиться два файла:
+   * `opnsense-26.7-amd64-pkg-repo.tar.gz`
+   * `opnsense-26.7-amd64-pkg-repo.tar.gz.sha256`
+
+## 5. Проверка архива
+
+Архив можно скачать из раздела Releases и проверить его целостность на Linux. Выполните следующие команды:
+
+```bash
+sha256sum -c opnsense-26.7-amd64-pkg-repo.tar.gz.sha256
+tar -tzf opnsense-26.7-amd64-pkg-repo.tar.gz
+```
+Внутри архива находится файл BUILD-INFO.txt, а также папка repo со всеми пакетами (sudo, tmux и их зависимости) и метаданными репозитория, созданными утилитой pkg repo.
