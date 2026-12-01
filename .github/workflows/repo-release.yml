@@ -59,7 +59,7 @@ jobs:
             echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > BUILD-INFO.txt
 
-      # 4. Запускаем pkg repo в полноценной FreeBSD VM (обновлённая версия экшена)
+      # 4. Запускаем pkg repo в полноценной FreeBSD VM
       - name: Run pkg repo in FreeBSD VM
         uses: cross-platform-actions/action@v1.8.0
         with:
@@ -102,6 +102,9 @@ jobs:
     name: Publish GitHub Release
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
@@ -112,6 +115,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             opnsense-26.7-amd64-pkg-repo.tar.gz \
             opnsense-26.7-amd64-pkg-repo.tar.gz.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
             --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
